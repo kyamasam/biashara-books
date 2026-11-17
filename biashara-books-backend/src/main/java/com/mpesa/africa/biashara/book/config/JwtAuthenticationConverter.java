@@ -34,6 +34,7 @@ public class JwtAuthenticationConverter implements ServerAuthenticationConverter
                 userId,
                 username,
                 token,
+                tokenProvider.extractUserType(token),
                 null
         );
 

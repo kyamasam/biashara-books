@@ -1,9 +1,9 @@
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRouter } from 'expo-router';
-import { X, ZapIcon } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Camera, useCameraDevice, useCameraPermission } from 'react-native-vision-camera';
 
 import { BrandColors } from '@/constants/theme';
 import { setPendingCapturedUri } from '@/lib/camera-result';
@@ -11,9 +11,8 @@ import { setPendingCapturedUri } from '@/lib/camera-result';
 export default function CameraScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { hasPermission, requestPermission } = useCameraPermission();
-  const device = useCameraDevice('back');
-  const cameraRef = useRef<Camera>(null);
+  const [permission, requestPermission] = useCameraPermissions();
+  const cameraRef = useRef<CameraView>(null);
   const [isCapturing, setIsCapturing] = useState(false);
 
   const handleRequestPermission = useCallback(async () => {
@@ -24,8 +23,12 @@ export default function CameraScreen() {
     if (!cameraRef.current || isCapturing) return;
     setIsCapturing(true);
     try {
-      const photo = await cameraRef.current.takePhoto({ flash: 'off' });
-      setPendingCapturedUri(`file://${photo.path}`);
+      const photo = await cameraRef.current.takePictureAsync({ quality: 0.8 });
+      if (!photo) {
+        setIsCapturing(false);
+        return;
+      }
+      setPendingCapturedUri(photo.uri);
       router.back();
     } catch {
       setIsCapturing(false);
@@ -36,7 +39,15 @@ export default function CameraScreen() {
     router.back();
   }, [router]);
 
-  if (!hasPermission) {
+  if (!permission) {
+    return (
+      <View style={styles.centered}>
+        <ActivityIndicator color={BrandColors.primary} />
+      </View>
+    );
+  }
+
+  if (!permission.granted) {
     return (
       <View style={styles.centered}>
         <Text style={styles.permissionText}>Camera access is required to take photos.</Text>
@@ -47,23 +58,9 @@ export default function CameraScreen() {
     );
   }
 
-  if (!device) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator color={BrandColors.primary} />
-      </View>
-    );
-  }
-
   return (
     <View style={styles.container}>
-      <Camera
-        ref={cameraRef}
-        style={StyleSheet.absoluteFill}
-        device={device}
-        isActive
-        photo
-      />
+      <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing="back" />
 
       {/* Close button */}
       <Pressable

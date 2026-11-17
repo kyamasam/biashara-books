@@ -1,5 +1,6 @@
 package com.mpesa.africa.biashara.book.config;
 
+import com.mpesa.africa.biashara.book.model.enums.UserType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.ReactiveAuthenticationManager;
 import org.springframework.security.core.Authentication;
@@ -23,12 +24,14 @@ public class JwtAuthenticationManager implements ReactiveAuthenticationManager {
         if (tokenProvider.validateToken(token)) {
             String username = tokenProvider.extractUsername(token);
             UUID userId = tokenProvider.extractUserId(token);
+            UserType userType = tokenProvider.extractUserType(token);
 
             JwtAuthenticationToken auth = new JwtAuthenticationToken(
                     userId,
                     username,
                     token,
-                    Collections.singletonList(new SimpleGrantedAuthority("ROLE_USER"))
+                    userType,
+                    Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + userType.name()))
             );
             auth.setAuthenticated(true);
             return Mono.just(auth);

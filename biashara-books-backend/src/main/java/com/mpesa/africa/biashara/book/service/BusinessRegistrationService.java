@@ -12,6 +12,7 @@ import com.mpesa.africa.biashara.book.model.entity.BusinessUser;
 import com.mpesa.africa.biashara.book.model.entity.Location;
 import com.mpesa.africa.biashara.book.model.entity.User;
 import com.mpesa.africa.biashara.book.model.enums.BusinessUserRole;
+import com.mpesa.africa.biashara.book.model.enums.UserType;
 import com.mpesa.africa.biashara.book.repository.BusinessRepository;
 import com.mpesa.africa.biashara.book.repository.BusinessUserRepository;
 import com.mpesa.africa.biashara.book.repository.LocationRepository;
@@ -85,6 +86,7 @@ public class BusinessRegistrationService {
                 .phoneCode(req.getPhoneCode())
                 .phoneNumber(req.getPhoneNumber())
                 .pinHash(passwordEncoder.encode(req.getPin()))
+                .userType(UserType.MERCHANT)
                 .build();
         return userRepository.save(user);
     }
@@ -143,7 +145,7 @@ public class BusinessRegistrationService {
     }
 
     private BusinessRegistrationResponse buildResponse(User user, Business business, List<Location> locations) {
-        String token = tokenProvider.generateToken(user.getId(), user.getUsername());
+        String token = tokenProvider.generateToken(user.getId(), user.getUsername(), user.getUserType());
         return BusinessRegistrationResponse.builder()
                 .token(token)
                 .userId(user.getId())
@@ -151,6 +153,7 @@ public class BusinessRegistrationService {
                 .email(user.getEmail())
                 .phoneCode(user.getPhoneCode())
                 .phoneNumber(user.getPhoneNumber())
+                .userType(user.getUserType())
                 .business(business)
                 .locations(locations)
                 .build();

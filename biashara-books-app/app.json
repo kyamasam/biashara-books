@@ -9,7 +9,10 @@
     "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.kyamasam.biasharabooksapp"
+      "bundleIdentifier": "com.kyamasam.biasharabooksapp",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Allow Biashara Books to use the camera to capture product photos."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -19,6 +22,9 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
       "package": "com.kyamasam.biasharabooksapp"
     },
     "web": {
@@ -46,11 +52,12 @@
       "expo-image",
       "expo-web-browser",
       [
-        "react-native-vision-camera",
+        "expo-camera",
         {
-          "cameraPermissionText": "Allow Biashara Books to use the camera to capture product photos."
+          "cameraPermission": "Allow Biashara Books to use the camera to capture product photos."
         }
-      ]
+      ],
+      "./plugins/with-legacy-android-insets"
     ],
     "experiments": {
       "typedRoutes": true

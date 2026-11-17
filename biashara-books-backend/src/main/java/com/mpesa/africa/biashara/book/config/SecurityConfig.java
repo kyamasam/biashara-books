@@ -1,5 +1,6 @@
 package com.mpesa.africa.biashara.book.config;
 
+import com.mpesa.africa.biashara.book.model.enums.UserType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -35,6 +36,7 @@ public class SecurityConfig {
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/webjars/**",
                                 "/uploads/**"
                         ).permitAll()
+                        .pathMatchers("/api/lender/**").hasRole(UserType.FINANCIAL_INSTITUTION.name())
                         .anyExchange().authenticated()
                 )
                 .addFilterAt(jwtAuthenticationFilter(), SecurityWebFiltersOrder.AUTHENTICATION)

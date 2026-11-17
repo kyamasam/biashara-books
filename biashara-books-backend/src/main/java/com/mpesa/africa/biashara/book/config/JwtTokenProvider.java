@@ -1,5 +1,6 @@
 package com.mpesa.africa.biashara.book.config;
 
+import com.mpesa.africa.biashara.book.model.enums.UserType;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
@@ -29,10 +30,11 @@ public class JwtTokenProvider {
         return Keys.hmacShaKeyFor(keyBytes);
     }
 
-    public String generateToken(UUID userId, String username) {
+    public String generateToken(UUID userId, String username, UserType userType) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("userId", userId.toString());
         claims.put("username", username);
+        claims.put("userType", userType != null ? userType.name() : UserType.MERCHANT.name());
 
         return Jwts.builder()
                 .setClaims(claims)
@@ -58,6 +60,18 @@ public class JwtTokenProvider {
     public UUID extractUserId(String token) {
         String userIdString = extractClaim(token, claims -> claims.get("userId", String.class));
         return UUID.fromString(userIdString);
+    }
+
+    public UserType extractUserType(String token) {
+        String userType = extractClaim(token, claims -> claims.get("userType", String.class));
+        if (userType == null) {
+            return UserType.MERCHANT;
+        }
+        try {
+            return UserType.valueOf(userType);
+        } catch (IllegalArgumentException e) {
+            return UserType.MERCHANT;
+        }
     }
 
     public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {

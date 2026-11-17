@@ -1,5 +1,6 @@
 package com.mpesa.africa.biashara.book.model.dto.response;
 
+import com.mpesa.africa.biashara.book.model.enums.UserType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -18,5 +19,7 @@ public class AuthResponse {
     private String email;
     private String phoneCode;
     private String phoneNumber;
+    private UserType userType;
+    private UUID financialInstitutionId;
     private String message;
 }

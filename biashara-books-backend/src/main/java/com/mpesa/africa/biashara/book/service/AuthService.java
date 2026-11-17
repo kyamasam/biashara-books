@@ -7,6 +7,7 @@ import com.mpesa.africa.biashara.book.model.dto.request.LoginRequest;
 import com.mpesa.africa.biashara.book.model.dto.request.PinLoginRequest;
 import com.mpesa.africa.biashara.book.model.dto.response.AuthResponse;
 import com.mpesa.africa.biashara.book.model.entity.User;
+import com.mpesa.africa.biashara.book.model.enums.UserType;
 import com.mpesa.africa.biashara.book.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,11 +52,12 @@ public class AuthService {
                             .phoneCode(request.getPhoneCode())
                             .phoneNumber(request.getPhoneNumber())
                             .pinHash(passwordEncoder.encode(request.getPin()))
+                            .userType(UserType.MERCHANT)
                             .build();
 
                     return userRepository.save(user)
                             .flatMap(savedUser -> {
-                                String token = tokenProvider.generateToken(savedUser.getId(), savedUser.getUsername());
+                                String token = tokenProvider.generateToken(savedUser.getId(), savedUser.getUsername(), savedUser.getUserType());
                                 return Mono.just(AuthResponse.builder()
                                         .token(token)
                                         .userId(savedUser.getId())
@@ -63,6 +65,8 @@ public class AuthService {
                                         .email(savedUser.getEmail())
                                         .phoneCode(savedUser.getPhoneCode())
                                         .phoneNumber(savedUser.getPhoneNumber())
+                                        .userType(savedUser.getUserType())
+                                        .financialInstitutionId(savedUser.getFinancialInstitutionId())
                                         .build());
                             });
                 });
@@ -78,7 +82,7 @@ public class AuthService {
                         return Mono.error(new CustomException("Invalid username or password"));
                     }
 
-                    String token = tokenProvider.generateToken(user.getId(), user.getUsername());
+                    String token = tokenProvider.generateToken(user.getId(), user.getUsername(), user.getUserType());
                     return Mono.just(AuthResponse.builder()
                             .token(token)
                             .userId(user.getId())
@@ -86,6 +90,8 @@ public class AuthService {
                             .email(user.getEmail())
                             .phoneCode(user.getPhoneCode())
                             .phoneNumber(user.getPhoneNumber())
+                            .userType(user.getUserType())
+                            .financialInstitutionId(user.getFinancialInstitutionId())
                             .build());
                 });
     }
@@ -100,7 +106,7 @@ public class AuthService {
                         return Mono.error(new CustomException("Invalid phone number or PIN"));
                     }
 
-                    String token = tokenProvider.generateToken(user.getId(), user.getUsername());
+                    String token = tokenProvider.generateToken(user.getId(), user.getUsername(), user.getUserType());
                     return Mono.just(AuthResponse.builder()
                             .token(token)
                             .userId(user.getId())
@@ -108,6 +114,8 @@ public class AuthService {
                             .email(user.getEmail())
                             .phoneCode(user.getPhoneCode())
                             .phoneNumber(user.getPhoneNumber())
+                            .userType(user.getUserType())
+                            .financialInstitutionId(user.getFinancialInstitutionId())
                             .build());
                 });
     }

@@ -1,5 +1,7 @@
 package com.mpesa.africa.biashara.book.model.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.mpesa.africa.biashara.book.model.enums.UserType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -22,11 +24,16 @@ public class User {
     private UUID id;
     private String username;
     private String email;
+    @JsonIgnore
     private String passwordHash;
     private String phoneCode;
     private String phoneNumber;
+    @JsonIgnore
     private String pinHash;
     private UUID currentBusinessId;
+    @Builder.Default
+    private UserType userType = UserType.MERCHANT;
+    private UUID financialInstitutionId;
 
     @CreatedDate
     private LocalDateTime createdAt;
