@@ -50,7 +50,7 @@ function mapApiProduct(product: ApiProduct, categories: ProductCategory[]): Prod
 
   return {
     id: product.id,
-    inventoryId: primaryInventory?.id ?? product.id,
+    inventoryId: primaryInventory?.id ?? null,
     name: product.name,
     price: primaryInventory?.unitSalePrice ?? product.price,
     imageUrl: product.photoUrl,
@@ -177,10 +177,6 @@ export function MakeSaleScreen() {
   }, [cart, selectedProducts]);
 
   useEffect(() => {
-    setCurrentSale(checkoutItems);
-  }, [checkoutItems, setCurrentSale]);
-
-  useEffect(() => {
     if (completedSaleId) {
       setCart({});
       setSelectedProducts({});
@@ -243,7 +239,7 @@ export function MakeSaleScreen() {
     setCurrentSale([
       {
         productId: 'quick-sale',
-        inventoryId: '',
+        inventoryId: null,
         name: 'Quick Sale',
         quantity: 1,
         unitPrice: amount,
@@ -254,8 +250,9 @@ export function MakeSaleScreen() {
   }, [quickSaleAmount, setCurrentSale, router]);
 
   const handleCheckout = useCallback(() => {
+    setCurrentSale(checkoutItems);
     router.push('/checkout');
-  }, [router]);
+  }, [checkoutItems, setCurrentSale, router]);
 
   const checkoutBarBottom = insets.bottom + BottomTabInset + Spacing.two;
   const canGoBack = Boolean(productPage && !productPage.first);

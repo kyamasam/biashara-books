@@ -1,37 +1,18 @@
 import { Check, Mail, Printer, UserPlus } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton } from '@/components/home/icon-button';
 import { AppButton } from '@/components/ui/button';
 import { BottomTabInset, Colors, Spacing } from '@/constants/theme';
+import { printReceipt } from '@/lib/printer';
+import { formatDate, formatKes, shortRef } from '@/lib/receipt';
 import { useSaleStore } from '@/store/sale-store';
 import { useUserStore } from '@/store/user-store';
 
 const TAX_RATE = 0.01;
-
-function formatKes(amount: number) {
-  return `KES ${amount.toLocaleString('en-KE', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  })}`;
-}
-
-function formatDate(date: Date) {
-  return date.toLocaleString('en-KE', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-}
-
-function shortRef(id: string) {
-  return id.replace(/-/g, '').slice(0, 8).toUpperCase();
-}
 
 export default function PaymentCompleteScreen() {
   const insets = useSafeAreaInsets();
@@ -39,13 +20,37 @@ export default function PaymentCompleteScreen() {
   const currentSale = useSaleStore((state) => state.currentSale);
   const clearCurrentSale = useSaleStore((state) => state.clearCurrentSale);
   const completedSaleId = useSaleStore((state) => state.completedSaleId);
+  const checkoutItems = useSaleStore((state) => state.checkoutItems);
   const user = useUserStore((state) => state.user);
+  const [printing, setPrinting] = useState(false);
+  const paidAt = useMemo(() => new Date(), []);
 
   const subtotal = currentSale.amountPaid;
   const tax = useMemo(() => Math.round(subtotal * TAX_RATE), [subtotal]);
   const total = subtotal + tax;
   const ref = shortRef(completedSaleId ?? currentSale.transactionId);
   const business = user?.currentBusiness;
+  const paidVia = `${business?.shortCodeType || 'cash'} ${business?.shortCode || ''}`.trim();
+
+  async function handlePrint() {
+    setPrinting(true);
+    try {
+      await printReceipt({
+        businessName: business?.name || 'Business',
+        paidVia,
+        ref,
+        date: paidAt,
+        items: checkoutItems,
+        subtotal,
+        tax,
+        total,
+      });
+    } catch (error) {
+      Alert.alert('Print failed', error instanceof Error ? error.message : 'Could not print receipt');
+    } finally {
+      setPrinting(false);
+    }
+  }
 
   function handleNewSale() {
     clearCurrentSale();
@@ -78,19 +83,24 @@ export default function PaymentCompleteScreen() {
         <Text style={styles.title}>Payment Successful</Text>
         <Text style={styles.amount}>{formatKes(total)}</Text>
         <Text style={styles.subtitle}>
-          Paid via {business?.shortCodeType || 'cash'} {business?.shortCode || ''}
+          Paid via {paidVia}
         </Text>
 
         <View style={styles.receipt}>
           <ReceiptRow label="Confirmation Code" value={ref} />
           <ReceiptRow label="Paid To" value={business?.name || 'Business'} />
           <ReceiptRow label="Purpose" value="Sale payment" />
-          <ReceiptRow label="Date" value={formatDate(new Date())} />
+          <ReceiptRow label="Date" value={formatDate(paidAt)} />
           <ReceiptRow label="Ref" value={`#${ref}`} last />
         </View>
 
         <View style={styles.quickActions}>
-          <QuickAction icon={Printer} label="Print" />
+          <QuickAction
+            icon={Printer}
+            label={printing ? 'Printing…' : 'Print'}
+            onPress={handlePrint}
+            disabled={printing}
+          />
           <QuickAction icon={UserPlus} label="Create Customer" />
           <QuickAction icon={Mail} label="Email" />
         </View>
@@ -118,12 +128,20 @@ function ReceiptRow({ label, value, last }: { label: string; value: string; last
 function QuickAction({
   icon: Icon,
   label,
+  onPress,
+  disabled,
 }: {
   icon: typeof Printer;
   label: string;
+  onPress?: () => void;
+  disabled?: boolean;
 }) {
   return (
-    <TouchableOpacity activeOpacity={0.75} style={styles.quickAction}>
+    <TouchableOpacity
+      activeOpacity={0.75}
+      onPress={onPress}
+      disabled={disabled}
+      style={[styles.quickAction, disabled && styles.quickActionDisabled]}>
       <Icon size={24} color={Colors.light.textSecondary} strokeWidth={2.2} />
       <Text style={styles.quickActionText}>{label}</Text>
     </TouchableOpacity>
@@ -230,6 +248,9 @@ const styles = StyleSheet.create({
     minHeight: 82,
     justifyContent: 'center',
     padding: Spacing.two,
+  },
+  quickActionDisabled: {
+    opacity: 0.6,
   },
   quickActionText: {
     color: Colors.light.textSecondary,

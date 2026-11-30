@@ -6,6 +6,9 @@ import {
   ArrowUpRight,
   Bell,
   BookOpenText,
+  Check,
+  ChevronDown,
+  ChevronRight,
   HandCoins,
   Home,
   ListChecks,
@@ -16,6 +19,8 @@ import {
   RefreshCw,
   Send,
   ShoppingCart,
+  Store,
+  X,
 } from 'lucide-react-native';
 
 type LucideIconComponent = ComponentType<ComponentProps<typeof Home>>;
@@ -25,6 +30,10 @@ const ICONS = {
   apply: ArrowUpRight,
   'arrow-left': ArrowLeft,
   books: BookOpenText,
+  check: Check,
+  'chevron-down': ChevronDown,
+  'chevron-right': ChevronRight,
+  close: X,
   home: Home,
   loans: HandCoins,
   logout: LogOut,
@@ -36,6 +45,7 @@ const ICONS = {
   qr: QrCode,
   refresh: RefreshCw,
   sale: ShoppingCart,
+  store: Store,
   transactionIn: ArrowDownLeft,
   transactionOut: ArrowUpRight,
   transfer: ArrowUpDown,

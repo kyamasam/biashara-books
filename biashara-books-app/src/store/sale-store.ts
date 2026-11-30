@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 export type CurrentSaleItem = {
-  inventoryId: string;
+  inventoryId: string | null;
   quantity: number;
   unitPrice: number;
 };

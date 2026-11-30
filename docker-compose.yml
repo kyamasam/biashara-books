@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: biashara_book
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d biashara_book"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./biashara-books-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_R2DBC_URL: r2dbc:postgresql://db:5432/biashara_book
+      SPRING_FLYWAY_URL: jdbc:postgresql://db:5432/biashara_book
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      APP_UPLOAD_BASEURL: ${PUBLIC_API_HOST}/uploads/photos
+      LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_R2DBC: INFO
+    volumes:
+      - uploads:/app/uploads
+    ports:
+      - "8080:8080"
+
+  dashboard:
+    build:
+      context: ./web_dashboard
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_HOST}/api
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
+  uploads:

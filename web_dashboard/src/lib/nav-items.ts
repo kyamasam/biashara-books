@@ -5,6 +5,7 @@ import {
   HandCoins,
   LayoutDashboard,
   Percent,
+  ShoppingCart,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { UserType } from "@/types/auth";
@@ -18,6 +19,7 @@ export interface NavItem {
 
 export const MERCHANT_NAV: NavItem[] = [
   { label: "Overview", path: "/dashboard", icon: LayoutDashboard },
+  { label: "Make Sale", path: "/dashboard/make-sale", icon: ShoppingCart },
   { label: "Loan Requests", path: "/dashboard/loan-requests", icon: HandCoins },
   { label: "Reports", path: "/dashboard/reports", icon: BarChart3 },
 ];

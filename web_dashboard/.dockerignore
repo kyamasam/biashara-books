@@ -5,5 +5,4 @@ node_modules/
 .DS_Store
 .git/
 tsconfig.tsbuildinfo
-pnpm-lock.yaml
 README.md

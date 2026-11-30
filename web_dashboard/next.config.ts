@@ -8,6 +8,7 @@ const getRemotePattern = (protocol: "http" | "https", hostname: string) => ({
 });
 
 const nextConfig: NextConfig = {
+ output: "standalone",
  images: {
     remotePatterns: [
       ...(process.env.NODE_ENV === "development"

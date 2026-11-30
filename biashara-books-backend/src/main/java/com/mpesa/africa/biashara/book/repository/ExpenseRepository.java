@@ -1,5 +1,6 @@
 package com.mpesa.africa.biashara.book.repository;
 
+import com.mpesa.africa.biashara.book.model.dto.response.MonthlyAmount;
 import com.mpesa.africa.biashara.book.model.entity.Expense;
 import org.springframework.data.r2dbc.repository.Modifying;
 import org.springframework.data.r2dbc.repository.Query;
@@ -42,4 +43,18 @@ public interface ExpenseRepository extends ReactiveCrudRepository<Expense, UUID>
     @Modifying
     @Query("UPDATE expenses SET location_id = :locationId WHERE business_id = :businessId AND location_id IS NULL")
     Mono<Integer> assignDefaultLocationToOrphans(UUID locationId, UUID businessId);
+
+    @Query("""
+            SELECT date_trunc('month', created_at) AS month, COALESCE(SUM(expense_amount), 0) AS total
+            FROM expenses
+            WHERE business_id = :businessId AND expense_status = 'completed' AND created_at >= :startDate
+            GROUP BY 1
+            """)
+    Flux<MonthlyAmount> sumCompletedByBusinessIdGroupedByMonth(UUID businessId, LocalDateTime startDate);
+
+    @Query("SELECT * FROM expenses WHERE business_id = :businessId ORDER BY created_at DESC LIMIT :limit OFFSET :offset")
+    Flux<Expense> findByBusinessIdPaged(UUID businessId, int limit, long offset);
+
+    @Query("SELECT COUNT(*) FROM expenses WHERE business_id = :businessId")
+    Mono<Long> countByBusinessId(UUID businessId);
 }

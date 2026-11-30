@@ -1,8 +1,8 @@
-import { Image } from 'expo-image';
+import { Image, type ImageSource } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { AlertCircle, ArrowUpRight, Check, CheckCircle2, ChevronDown } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PageHeader } from '@/components/page-header';
@@ -11,6 +11,7 @@ import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { useTheme } from '@/hooks/use-theme';
 import { useBusinessScoreStore } from '@/store/business-score-store';
+import { type LendingProduct, useLoanApplicationStore } from '@/store/loan-application-store';
 import { useUserStore } from '@/store/user-store';
 import { formatKes } from '@/types/loan';
 
@@ -32,36 +33,40 @@ type LoanOffer = {
   name: string;
   type: string;
   interestRate: number;
+  minAmount: number;
   limit: number;
-  logo: number;
+  minTenorMonths: number;
+  maxTenorMonths: number;
+  logo: number | ImageSource | null;
 };
 
-const LOAN_OFFERS: LoanOffer[] = [
-  {
-    id: 'kcb',
-    name: 'KCB Bank',
-    type: 'Business loan',
-    interestRate: 12.4,
-    limit: 850000,
-    logo: require('@/assets/bank-logos/kcb-logo.png'),
-  },
-  {
-    id: 'equity',
-    name: 'Equity Bank',
-    type: 'Working capital',
-    interestRate: 10.8,
-    limit: 650000,
-    logo: require('@/assets/bank-logos/equity-logo.png'),
-  },
-  {
-    id: 'im-bank',
-    name: 'I&M Bank',
-    type: 'Merchant advance',
-    interestRate: 11.2,
-    limit: 720000,
-    logo: require('@/assets/bank-logos/inm-bank-logo.png'),
-  },
+const BANK_LOGOS: { match: RegExp; logo: number }[] = [
+  { match: /equity/i, logo: require('@/assets/bank-logos/equity-logo.png') },
+  { match: /kcb/i, logo: require('@/assets/bank-logos/kcb-logo.png') },
+  { match: /i\s*&\s*m/i, logo: require('@/assets/bank-logos/inm-bank-logo.png') },
 ];
+
+const toOffer = (product: LendingProduct): LoanOffer => {
+  const institution = product.institutionName ?? 'Lender';
+  const bundled = BANK_LOGOS.find((entry) => entry.match.test(institution))?.logo;
+  return {
+    id: product.id,
+    name: institution,
+    type: product.name,
+    interestRate: product.interestRate,
+    minAmount: product.minAmount,
+    limit: product.maxAmount,
+    minTenorMonths: product.minTenorMonths,
+    maxTenorMonths: product.maxTenorMonths,
+    logo: bundled ?? (product.institutionLogoUrl ? { uri: product.institutionLogoUrl } : null),
+  };
+};
+
+const periodsFor = (offer?: LoanOffer) => {
+  if (!offer) return REPAYMENT_PERIODS;
+  const allowed = REPAYMENT_PERIODS.filter((p) => p >= offer.minTenorMonths && p <= offer.maxTenorMonths);
+  return allowed.length ? allowed : [offer.minTenorMonths];
+};
 
 const formatAmountInput = (value: string, maxAmount: number) => {
   if (maxAmount <= 0) return '';
@@ -86,31 +91,73 @@ export default function LoanApplyScreen() {
   const fetchScore = useBusinessScoreStore((s) => s.fetchScore);
   const loanLimit = businessScore?.loanLimit ?? user?.currentBusiness?.shortcodeLoanLimit ?? 0;
 
-  const [selectedOfferId, setSelectedOfferId] = useState(LOAN_OFFERS[0].id);
+  const products = useLoanApplicationStore((s) => s.products);
+  const productsLoading = useLoanApplicationStore((s) => s.productsLoading);
+  const fetchProducts = useLoanApplicationStore((s) => s.fetchProducts);
+  const applyForLoan = useLoanApplicationStore((s) => s.apply);
+  const offers = useMemo(() => products.map(toOffer), [products]);
+
+  const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
   const [selectedPeriod, setSelectedPeriod] = useState(REPAYMENT_PERIODS[1]);
   const [loanAmount, setLoanAmount] = useState('');
   const [loanPurpose, setLoanPurpose] = useState('');
   const [purposeOpen, setPurposeOpen] = useState(false);
   const [hasConsented, setHasConsented] = useState(false);
-  const [submittedKey, setSubmittedKey] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submittedOffer, setSubmittedOffer] = useState<string | null>(null);
 
-  const selectedOffer = LOAN_OFFERS.find((offer) => offer.id === selectedOfferId) ?? LOAN_OFFERS[0];
-  const maxLoanAmount = Math.min(loanLimit, selectedOffer.limit);
+  const selectedOffer = offers.find((offer) => offer.id === selectedOfferId) ?? offers[0];
+  const periods = periodsFor(selectedOffer);
+  const tenor = periods.includes(selectedPeriod) ? selectedPeriod : periods[0];
+  const maxLoanAmount = selectedOffer ? Math.min(loanLimit, selectedOffer.limit) : 0;
   const clampedLoanAmount = formatAmountInput(loanAmount, maxLoanAmount);
   const loanAmountValue = Number(clampedLoanAmount);
-  const monthlyEstimate = useMemo(
-    () => estimateMonthlyRepayment(loanAmountValue, selectedOffer.interestRate, selectedPeriod),
-    [loanAmountValue, selectedOffer.interestRate, selectedPeriod],
-  );
-  const applicationReady = loanAmountValue > 0 && loanAmountValue <= maxLoanAmount && Boolean(loanPurpose) && hasConsented;
-  const applicationKey = `${selectedOfferId}:${clampedLoanAmount}:${selectedPeriod}:${loanPurpose}:${hasConsented}`;
-  const submitted = submittedKey === applicationKey;
+  const belowMinimum = Boolean(selectedOffer) && loanAmountValue > 0 && loanAmountValue < selectedOffer!.minAmount;
+  const monthlyEstimate = estimateMonthlyRepayment(loanAmountValue, selectedOffer?.interestRate ?? 0, tenor);
+  const applicationReady =
+    Boolean(selectedOffer) &&
+    loanAmountValue > 0 &&
+    loanAmountValue <= maxLoanAmount &&
+    !belowMinimum &&
+    Boolean(loanPurpose) &&
+    hasConsented &&
+    !submitting;
 
   useEffect(() => {
     if (!accessToken || businessScore) return;
 
-    void fetchScore(accessToken, 1);
+    void fetchScore(1);
   }, [accessToken, businessScore, fetchScore]);
+
+  useEffect(() => {
+    if (!accessToken) return;
+
+    void fetchProducts();
+  }, [accessToken, fetchProducts]);
+
+  const submitApplication = async () => {
+    if (!selectedOffer) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await applyForLoan({
+        lendingProductId: selectedOffer.id,
+        amount: loanAmountValue,
+        tenorMonths: tenor,
+        purpose: loanPurpose,
+        consentGiven: hasConsented,
+      });
+      setSubmittedOffer(selectedOffer.name);
+      setLoanAmount('');
+      setLoanPurpose('');
+      setHasConsented(false);
+    } catch (error: any) {
+      setSubmitError(error?.message ?? 'Could not submit your application.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <ScrollView
@@ -147,13 +194,18 @@ export default function LoanApplyScreen() {
           </View>
 
           <View style={styles.offerList}>
-            {LOAN_OFFERS.map((offer) => (
+            {productsLoading && offers.length === 0 ? <ActivityIndicator color={GREEN} /> : null}
+            {!productsLoading && offers.length === 0 ? (
+              <ThemedText style={styles.applicationSubtitle}>No lenders are accepting applications right now.</ThemedText>
+            ) : null}
+            {offers.map((offer) => (
               <LoanOfferRow
                 key={offer.id}
                 offer={offer}
-                selected={offer.id === selectedOfferId}
+                selected={offer.id === selectedOffer?.id}
                 onPress={() => {
                   setSelectedOfferId(offer.id);
+                  setSubmittedOffer(null);
                   setLoanAmount((currentAmount) => formatAmountInput(currentAmount, Math.min(loanLimit, offer.limit)));
                 }}
               />
@@ -220,13 +272,21 @@ export default function LoanApplyScreen() {
                 <ThemedText style={styles.limitNoticeText}>You do not have an available loan limit yet.</ThemedText>
               </View>
             ) : null}
+            {belowMinimum ? (
+              <View style={styles.limitNotice}>
+                <AlertCircle size={13} color="#b91c1c" strokeWidth={2.3} />
+                <ThemedText style={styles.limitNoticeText}>
+                  {selectedOffer?.name} lends from {formatKes(selectedOffer?.minAmount ?? 0)}.
+                </ThemedText>
+              </View>
+            ) : null}
           </View>
 
           <View style={styles.applicationField}>
             <ThemedText style={styles.fieldLabel}>Repayment period</ThemedText>
             <View style={styles.periodRow}>
-              {REPAYMENT_PERIODS.map((period) => {
-                const selected = selectedPeriod === period;
+              {periods.map((period) => {
+                const selected = tenor === period;
                 return (
                   <Pressable
                     key={period}
@@ -251,7 +311,7 @@ export default function LoanApplyScreen() {
             <View style={styles.summaryDivider} />
             <View>
               <ThemedText style={styles.summaryLabel}>Selected lender</ThemedText>
-              <ThemedText style={styles.summaryValueSmall}>{selectedOffer.name}</ThemedText>
+              <ThemedText style={styles.summaryValueSmall}>{selectedOffer?.name ?? '—'}</ThemedText>
             </View>
           </View>
 
@@ -267,7 +327,7 @@ export default function LoanApplyScreen() {
             <View style={styles.consentTextWrap}>
               <ThemedText style={styles.consentTitle}>Consent to share business history</ThemedText>
               <ThemedText style={styles.consentText}>
-                I allow {selectedOffer.name} to access my Biashara Books sales history, repayment history, and loan score
+                I allow {selectedOffer?.name ?? 'the lender'} to access my Biashara Books sales history, repayment history, and loan score
                 for this application.
               </ThemedText>
             </View>
@@ -277,17 +337,30 @@ export default function LoanApplyScreen() {
             accessibilityRole="button"
             accessibilityLabel="Submit loan application"
             disabled={!applicationReady}
-            onPress={() => setSubmittedKey(applicationKey)}
+            onPress={() => void submitApplication()}
             style={[styles.submitApplicationButton, !applicationReady && styles.submitApplicationButtonDisabled]}>
-            <ThemedText style={styles.submitApplicationText}>Submit application</ThemedText>
-            <ArrowUpRight size={17} color="#ffffff" strokeWidth={2.5} />
+            {submitting ? (
+              <ActivityIndicator color="#ffffff" />
+            ) : (
+              <>
+                <ThemedText style={styles.submitApplicationText}>Submit application</ThemedText>
+                <ArrowUpRight size={17} color="#ffffff" strokeWidth={2.5} />
+              </>
+            )}
           </Pressable>
 
-          {submitted ? (
+          {submitError ? (
+            <View style={styles.limitNotice}>
+              <AlertCircle size={13} color="#b91c1c" strokeWidth={2.3} />
+              <ThemedText style={styles.limitNoticeText}>{submitError}</ThemedText>
+            </View>
+          ) : null}
+
+          {submittedOffer ? (
             <View style={styles.submittedNotice}>
               <CheckCircle2 size={14} color={GREEN_DARK} strokeWidth={2.4} />
               <ThemedText style={styles.submittedNoticeText}>
-                Application prepared for {selectedOffer.name}. We will notify you once it is reviewed.
+                Application sent to {submittedOffer}. Track its status under Loans.
               </ThemedText>
             </View>
           ) : null}

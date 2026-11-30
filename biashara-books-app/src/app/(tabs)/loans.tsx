@@ -10,6 +10,7 @@ import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { authGet } from '@/lib/api';
 import { useBusinessScoreStore } from '@/store/business-score-store';
+import { type LoanApplication, type LoanApplicationStatus, useLoanApplicationStore } from '@/store/loan-application-store';
 import { useUserStore } from '@/store/user-store';
 import { formatEndDate, formatKes, type SystemLoan, type SystemLoansResponse } from '@/types/loan';
 import { useTheme } from '@/hooks/use-theme';
@@ -39,6 +40,8 @@ export default function LoansScreen() {
     fetchScore,
   } = useBusinessScoreStore();
   const loanLimit = businessScore?.loanLimit ?? user?.currentBusiness?.shortcodeLoanLimit ?? 0;
+  const applications = useLoanApplicationStore((s) => s.applications);
+  const fetchApplications = useLoanApplicationStore((s) => s.fetchApplications);
 
   const [loans, setLoans] = useState<SystemLoan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -72,16 +75,18 @@ export default function LoansScreen() {
     const timeout = setTimeout(() => {
       void loadLoans();
       void loadBusinessScore();
+      void fetchApplications();
     }, 0);
 
     return () => clearTimeout(timeout);
-  }, [loadBusinessScore, loadLoans]);
+  }, [fetchApplications, loadBusinessScore, loadLoans]);
 
   const handleRefresh = useCallback(() => {
     setRefreshing(true);
     void loadLoans(false);
     void loadBusinessScore();
-  }, [loadBusinessScore, loadLoans]);
+    void fetchApplications();
+  }, [fetchApplications, loadBusinessScore, loadLoans]);
 
   const totalBalance = loans.reduce((sum, l) => sum + l.loanBalance, 0);
   const nextDue = loans.length
@@ -151,6 +156,18 @@ export default function LoansScreen() {
           <InsightPill icon={CheckCircle2} label="Health" value="Good" tone="#eef1ff" />
         </View>
 
+        {applications.length > 0 ? (
+          <View style={styles.loansSection}>
+            <View style={styles.sectionHeader}>
+              <ThemedText style={styles.sectionTitle}>Applications</ThemedText>
+              <ThemedText style={styles.sectionMeta}>{applications.length} total</ThemedText>
+            </View>
+            {applications.map((application) => (
+              <ApplicationCard key={application.id} application={application} onBooked={() => void loadLoans(false)} />
+            ))}
+          </View>
+        ) : null}
+
         <View style={styles.loansSection}>
           <View style={styles.sectionHeader}>
             <ThemedText style={styles.sectionTitle}>Your Loans</ThemedText>
@@ -211,6 +228,99 @@ function LoanLimitCard({ loanLimit }: { loanLimit: number }) {
         <TrendingUp size={13} color="rgba(255,255,255,0.88)" strokeWidth={2.2} />
         <ThemedText style={styles.limitGrowth}>Based on your business activity</ThemedText>
       </View>
+    </View>
+  );
+}
+
+const APPLICATION_STATUS: Record<LoanApplicationStatus, { label: string; color: string; background: string }> = {
+  PENDING: { label: 'Under review', color: '#1d4ed8', background: '#eef4ff' },
+  MODIFICATION_REQUESTED: { label: 'Changes requested', color: '#b45309', background: '#fff7e6' },
+  APPROVED: { label: 'Offer received', color: GREEN_DARK, background: '#e9f8ef' },
+  ACCEPTED: { label: 'Accepted', color: GREEN_DARK, background: '#e9f8ef' },
+  DENIED: { label: 'Not approved', color: '#b91c1c', background: '#fdecec' },
+  DECLINED: { label: 'Offer declined', color: '#4b5563', background: '#f3f4f6' },
+  WITHDRAWN: { label: 'Withdrawn', color: '#4b5563', background: '#f3f4f6' },
+};
+
+function ApplicationCard({ application, onBooked }: { application: LoanApplication; onBooked: () => void }) {
+  const respondToOffer = useLoanApplicationStore((s) => s.respondToOffer);
+  const [busy, setBusy] = useState<'accept' | 'decline' | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const status = APPLICATION_STATUS[application.status];
+  const hasOffer = application.status === 'APPROVED' && application.offerAmount != null;
+  const note = application.decisionReason ?? application.lenderNotes;
+
+  const respond = async (action: 'accept' | 'decline') => {
+    setBusy(action);
+    setActionError(null);
+    try {
+      await respondToOffer(application.id, action);
+      if (action === 'accept') onBooked();
+    } catch (err: any) {
+      setActionError(err?.message ?? 'Something went wrong.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <View style={styles.loanCard}>
+      <View style={styles.loanTopRow}>
+        <View style={styles.loanIdentity}>
+          <ThemedText style={styles.loanName}>{application.institutionName}</ThemedText>
+        </View>
+        <View style={styles.balanceColumn}>
+          <ThemedText style={styles.balanceValue}>{formatKes(application.amount)}</ThemedText>
+          <ThemedText style={styles.balanceLabel}>{application.tenorMonths} months</ThemedText>
+        </View>
+      </View>
+
+      <ThemedText style={styles.loanMeta}>
+        {application.productName}
+        {application.purpose ? ` · ${application.purpose}` : ''}
+      </ThemedText>
+
+      <View style={[styles.statusChip, { backgroundColor: status.background }]}>
+        <ThemedText style={[styles.statusText, { color: status.color }]}>{status.label}</ThemedText>
+      </View>
+
+      {hasOffer ? (
+        <ThemedText style={styles.loanMeta}>
+          Offer: {formatKes(application.offerAmount!)} over {application.offerTenorMonths} months at{' '}
+          {application.offerInterestRate}% p.a.
+        </ThemedText>
+      ) : null}
+      {note ? <ThemedText style={styles.loanMeta}>“{note}”</ThemedText> : null}
+      {actionError ? <ThemedText style={styles.errorText}>{actionError}</ThemedText> : null}
+
+      {hasOffer ? (
+        <View style={styles.offerActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Accept loan offer"
+            disabled={busy !== null}
+            onPress={() => void respond('accept')}
+            style={[styles.offerButton, styles.offerAccept]}>
+            {busy === 'accept' ? (
+              <ActivityIndicator color="#ffffff" />
+            ) : (
+              <ThemedText style={styles.offerAcceptText}>Accept offer</ThemedText>
+            )}
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Decline loan offer"
+            disabled={busy !== null}
+            onPress={() => void respond('decline')}
+            style={[styles.offerButton, styles.offerDecline]}>
+            {busy === 'decline' ? (
+              <ActivityIndicator color={GREEN_DARK} />
+            ) : (
+              <ThemedText style={styles.offerDeclineText}>Decline</ThemedText>
+            )}
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -288,6 +398,36 @@ function InsightPill({
 }
 
 const styles = StyleSheet.create({
+  offerActions: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+    marginTop: Spacing.one,
+  },
+  offerButton: {
+    flex: 1,
+    minHeight: 42,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  offerAccept: {
+    backgroundColor: GREEN,
+  },
+  offerDecline: {
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    backgroundColor: '#ffffff',
+  },
+  offerAcceptText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+  offerDeclineText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#111111',
+  },
   scrollView: {
     flex: 1,
   },

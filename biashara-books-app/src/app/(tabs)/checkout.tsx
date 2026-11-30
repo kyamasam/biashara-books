@@ -1,7 +1,7 @@
 import { ArrowRight } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton } from '@/components/home/icon-button';
@@ -45,8 +45,10 @@ export default function CheckoutScreen() {
         />
       </View>
 
-      <View
-        style={[
+      <ScrollView
+        style={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
           styles.content,
           {
             paddingBottom: insets.bottom + BottomTabInset + Spacing.five,
@@ -102,7 +104,7 @@ export default function CheckoutScreen() {
           <Text style={styles.proceedText}>Proceed</Text>
           <ArrowRight size={22} color="#FFFFFF" strokeWidth={2.6} />
         </TouchableOpacity>
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -122,8 +124,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
   },
-  content: {
+  scroll: {
     flex: 1,
+  },
+  content: {
+    flexGrow: 1,
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.four,
     gap: Spacing.three,

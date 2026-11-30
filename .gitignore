@@ -1,0 +1,75 @@
+# Root ignore rules for the whole monorepo.
+# Sub-projects (backend, app, web_dashboard) keep their own .gitignore for tool-specific rules.
+
+# ---------- Secrets & environment ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+!debug.keystore
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+service-account*.json
+credentials*.json
+secrets/
+
+# ---------- Dependencies ----------
+node_modules/
+.pnp
+.pnp.*
+
+# ---------- Build output ----------
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+target/
+!**/src/main/**/target/
+!**/src/test/**/target/
+dist/
+out/
+.next/
+.expo/
+web-build/
+.gradle/
+.kotlin/
+.cxx/
+*.tsbuildinfo
+*.jsbundle
+
+# ---------- Runtime data ----------
+# User-uploaded files served by the backend
+biashara-books-backend/uploads/
+logs/
+*.log
+*.pid
+*.sqlite
+*.sqlite3
+pgdata/
+
+# ---------- Test / coverage ----------
+coverage/
+.nyc_output/
+
+# ---------- IDE / editor ----------
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.swo
+
+# ---------- OS ----------
+.DS_Store
+Thumbs.db
+
+# ---------- Office lock files ----------
+~$*

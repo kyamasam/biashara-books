@@ -64,7 +64,7 @@ export type ProductsResponse = {
 
 export type Product = {
   id: string;
-  inventoryId: string;
+  inventoryId: string | null;
   name: string;
   price: number;
   imageUrl: string;

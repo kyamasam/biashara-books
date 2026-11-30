@@ -1,0 +1,9 @@
+target/
+uploads/
+docs/
+.idea/
+.git/
+*.iml
+*.json
+README.md
+.DS_Store

@@ -37,6 +37,7 @@ public class SecurityConfig {
                                 "/uploads/**"
                         ).permitAll()
                         .pathMatchers("/api/lender/**").hasRole(UserType.FINANCIAL_INSTITUTION.name())
+                        .pathMatchers("/api/loan-applications/**", "/api/lending-products").hasRole(UserType.MERCHANT.name())
                         .anyExchange().authenticated()
                 )
                 .addFilterAt(jwtAuthenticationFilter(), SecurityWebFiltersOrder.AUTHENTICATION)

@@ -42,4 +42,7 @@ public interface LoanApplicationRepository extends ReactiveCrudRepository<LoanAp
     /** Latest application per business for an institution, used for the lender's business list. */
     @Query("SELECT DISTINCT ON (business_id) * FROM loan_applications WHERE financial_institution_id = $1 ORDER BY business_id, created_at DESC")
     Flux<LoanApplication> findLatestPerBusinessByFinancialInstitutionId(UUID financialInstitutionId);
+
+    @Query("SELECT COUNT(*) FROM loan_applications WHERE business_id = $1 AND financial_institution_id = $2")
+    Mono<Long> countByBusinessIdAndFinancialInstitutionId(UUID businessId, UUID financialInstitutionId);
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { Card, Col, Descriptions, Row, Space, Typography } from "antd";
+import { LenderOverview } from "@/components/lending/lender-overview";
 import { useCurrentUser } from "@/hooks/auth/use-current-user";
 import { formatUserType, getOrganisationName, getUserDisplayName } from "@/lib/utils";
 
@@ -22,6 +23,8 @@ export default function DashboardOverviewPage() {
             : "Track your business and request financing."}
         </Text>
       </div>
+
+      {isLender && <LenderOverview />}
 
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={12}>

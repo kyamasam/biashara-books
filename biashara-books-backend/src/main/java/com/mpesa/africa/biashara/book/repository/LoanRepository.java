@@ -1,5 +1,6 @@
 package com.mpesa.africa.biashara.book.repository;
 
+import java.util.Collection;
 import com.mpesa.africa.biashara.book.model.entity.*;
 import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.repository.reactive.ReactiveCrudRepository;
@@ -25,4 +26,10 @@ public interface LoanRepository  extends ReactiveCrudRepository<OtherLoan, UUID>
 
     @Query("SELECT COALESCE(SUM(loan_balance), 0) FROM other_loans WHERE user_id = $1")
     Mono<BigDecimal> sumLoanBalanceByUserId(UUID userId);
+
+    @Query("SELECT * FROM other_loans WHERE user_id IN (:userIds)")
+    Flux<OtherLoan> findAllOtherLoansByUserIds(Collection<UUID> userIds);
+
+    @Query("SELECT COALESCE(SUM(loan_balance), 0) FROM other_loans WHERE user_id IN (:userIds)")
+    Mono<BigDecimal> sumLoanBalanceByUserIds(Collection<UUID> userIds);
 }
